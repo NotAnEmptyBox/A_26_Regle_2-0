@@ -1,3 +1,5 @@
+#include <NimBLEDevice.h>
+
 #define ledPin 12
 #define buzzerPin 22
 #define btnPin 1

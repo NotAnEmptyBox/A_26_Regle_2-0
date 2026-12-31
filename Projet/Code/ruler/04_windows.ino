@@ -14,16 +14,24 @@ bool typing(){
   return currentWindow == Write || currentWindow == NameMenu;
 }
 
+uint8_t keyEvent = 0; // set while a released key press is handled in a menu : 1 if it was a dot, 2 if it lasted a dash
+
 long holdTime = 0;
 
-uint8_t action = 0; // 0 : none. Write : 1 send, 2 clear, 3 menu, 4 cancel. Name : 1 save, 2 discard, 3 clear, 4 cancel. Menus : 1 save, 2 discard, 3 cancel
+uint8_t action = 0; // 0 : none. Write : 1 send, 2 clear, 3 menu, 4 cancel. Name : 1 save, 2 discard, 3 clear, 4 cancel. History : 1 exit, 2 cancel. Menus : 1 save, 2 discard, 3 cancel
 
 uint8_t lastAction(){
+  if(currentWindow == HistoryMenu){
+    return 2;
+  }
   return currentWindow == Write || currentWindow == NameMenu ? 4 : 3;
 }
 
 // every action comes one holdStep after the previous one, the first one a holdStep after the end of a dash
 uint8_t holdAction(long t){
+  if(currentWindow == Preview){
+    return 0;
+  }
   long start = dashGap * timeUnit;
   if(t < start){
     return 0;
@@ -46,6 +54,16 @@ void printHoldTime(){
         text = "MENU";
         break;
       case 4 :
+        text = "CANCEL";
+        break;
+    }
+  }
+  else if(currentWindow == HistoryMenu){
+    switch(action){
+      case 1 :
+        text = "EXIT";
+        break;
+      case 2 :
         text = "CANCEL";
         break;
     }

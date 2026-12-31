@@ -25,6 +25,7 @@ void data(unsigned char d) {
 
 bool cursorVisible = false;
 bool cursorPhase = false;
+bool cursorSolid = false; // the underline stays on and stops blinking
 uint32_t lastBlink = 0;
 constexpr uint32_t blinkDelay = 250;
 uint8_t cursorRow = 0;
@@ -49,6 +50,13 @@ void hideCursor(){
 
 void updateCursorBlink(uint32_t now){
   if(!cursorVisible) return;
+  if(cursorSolid){
+    if(!cursorPhase){
+      cursorPhase = true;
+      command(0x0E);
+    }
+    return;
+  }
   if(now - lastBlink >= blinkDelay){
     lastBlink = now;
     cursorPhase = !cursorPhase;

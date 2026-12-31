@@ -10,6 +10,14 @@ constexpr int16_t powerStep = 5;
 constexpr int16_t powerMin = 0;
 
 bool outputsDirty = true;
+
+constexpr uint32_t wakeTime = 30000;         // ms, the backlight stays on this long after an interaction
+constexpr uint32_t receiveLightTime = 10000; // ms, backlight and led after a received message
+uint32_t backlightUntil = 0;
+uint32_t ledUntil = 0;
+bool backlightLit = false;
+bool ledTimed = false;
+bool ledOnOption = false; // the menu is on the led setting
 bool ledAttached = false;
 bool buzzerAttached = false;
 bool previewBeep = false;
@@ -80,9 +88,32 @@ void startPreviewBeep(){
   startBeep(pitchFreq(), previewBeepTime);
 }
 
+void wake(uint32_t ms){
+  uint32_t until = millis() + ms;
+  if((int32_t)(until - backlightUntil) > 0){
+    backlightUntil = until;
+  }
+}
+
+void showLights(uint32_t ms){
+  ledUntil = millis() + ms;
+  wake(ms);
+}
+
+void updateTimedOutputs(){
+  uint32_t t = millis();
+  bool lit = (int32_t)(backlightUntil - t) > 0;
+  bool timed = (int32_t)(ledUntil - t) > 0;
+  if(lit != backlightLit || timed != ledTimed){
+    backlightLit = lit;
+    ledTimed = timed;
+    outputsDirty = true;
+  }
+}
+
 void applyOutputs(){
   float p = power / 100.0f;
-  setBackLight(backlight / 10.0f * p);
-  bool ledOn = btnHold || currentWindow != Write;
+  setBackLight(backlightLit ? backlight / 10.0f * p : 0.0f);
+  bool ledOn = btnHold || ledTimed || ledOnOption;
   setLed(ledOn ? ledLevel / 10.0f * p : 0.0f);
 }

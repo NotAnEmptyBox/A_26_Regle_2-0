@@ -56,7 +56,8 @@ uint8_t menuTop(){
 
 void formatMenuLine(char *buf, uint8_t idx){
   const MenuItem &item = menu[idx];
-  char mark = idx == menuIndex && !menuEditing && arrowPhase ? '>' : ' '; // the arrow blinks while scrolling, the underline while editing
+  bool dashHeld = btnHold && holdTime >= dashGap * timeUnit;
+  char mark = idx == menuIndex && !menuEditing && (arrowPhase || dashHeld) ? '>' : ' '; // the arrow blinks while scrolling and stays on while a dash is held, the underline blinks while editing
   if(item.type == ItemSlider){
     snprintf(buf, 17, "%c%s : %d", mark, item.title, *item.value);
   }
@@ -107,10 +108,29 @@ void menuMove(int8_t dir){
   restartArrowBlink();
 }
 
-void menuAdjust(int8_t dir){
+// the led is only lit in the menu while the led setting is being edited, to see its level
+void updateMenuLed(){
+  bool on = currentWindow == MainMenu && menuEditing && menu[menuIndex].value == &ledLevel;
+  if(on != ledOnOption){
+    ledOnOption = on;
+    outputsDirty = true;
+  }
+}
+
+void menuNext(){
+  menuIndex = (menuIndex + 1) % menuCount;
+  menuDir = 1;
+  restartArrowBlink();
+}
+
+void menuAdjust(int8_t dir, bool wrap = false){
   MenuItem &item = menu[menuIndex];
   int16_t old = *item.value;
-  *item.value = constrain(old + dir * item.step, item.minValue, item.maxValue);
+  int16_t next = old + dir * item.step;
+  if(wrap && next > item.maxValue){
+    next = item.minValue;
+  }
+  *item.value = constrain(next, item.minValue, item.maxValue);
   if(*item.value == old){
     return;
   }
@@ -154,6 +174,9 @@ void menuSelect(){
     currentWindow = item.target;
     if(currentWindow == NameMenu){
       openName();
+    }
+    else if(currentWindow == HistoryMenu){
+      openHistory();
     }
   }
 }
@@ -203,11 +226,50 @@ void discardMenu(){
   restartArrowBlink();
 }
 
+// the encoder or the key : a dot moves to the next option and a dash selects, the encoder turns and clicks do the same
 void handleEncoder(){
   if(action != 0){
     return;
   }
-  if(currentWindow == Write){
+  bool dot = keyEvent == 1;
+  bool dash = keyEvent == 2;
+  bool select = encClick || dash;
+  if(currentWindow == Preview){
+    if(encClick || keyEvent != 0){
+      if(previewFull){
+        previewFull = false;
+      }
+      else if(dash){
+        previewFull = true;
+      }
+      else{
+        currentWindow = Write;
+        outputsDirty = true;
+      }
+    }
+  }
+  else if(currentWindow == HistoryMenu){
+    if(encDelta > 0 && historyIndex + 1 < historyCount){
+      historyIndex++;
+    }
+    else if(encDelta < 0 && historyIndex > 0){
+      historyIndex--;
+    }
+    if(historyZoom){
+      if(dot || select){
+        historyZoom = false;
+      }
+    }
+    else if(historyCount > 0){
+      if(dot){
+        historyIndex = (historyIndex + 1) % historyCount;
+      }
+      if(select){
+        historyZoom = true;
+      }
+    }
+  }
+  else if(currentWindow == Write){
     if(encDelta != 0){
       power = constrain(power + encDelta * powerStep, powerMin, 100);
       outputsDirty = true;
@@ -216,20 +278,35 @@ void handleEncoder(){
   else if(currentWindow == MainMenu){
     if(menuEditing){
       if(encDelta != 0) menuAdjust(encDelta);
-      if(encClick){
+      if(dot) menuAdjust(1, true);
+      if(select){
         menuEditing = false;
         restartArrowBlink();
       }
     }
     else{
       if(encDelta != 0) menuMove(encDelta);
-      if(encClick) menuSelect();
+      if(dot) menuNext();
+      if(select) menuSelect();
     }
   }
 }
 
 void runHoldAction(){
-  if(currentWindow == NameMenu){
+  if(currentWindow == HistoryMenu){
+    switch(action){
+      case 1 :
+        historyZoom = false;
+        currentWindow = MainMenu;
+        outputsDirty = true;
+        restartArrowBlink();
+        break;
+      case 2 :
+        // Nothing
+        break;
+    }
+  }
+  else if(currentWindow == NameMenu){
     switch(action){
       case 1 :
         saveMenu();
@@ -249,6 +326,7 @@ void runHoldAction(){
     switch(action){
       case 1 :
         // Send the message
+        bleSend();
         clearMsg();
         break;
       case 2 :

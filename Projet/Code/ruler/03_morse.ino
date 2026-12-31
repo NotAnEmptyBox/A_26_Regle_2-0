@@ -15,7 +15,7 @@ constexpr uint8_t letterGap = 3;
 constexpr uint8_t wordGap = 7;
 bool letterEnd = false;
 bool wordEnd = true;
-constexpr uint8_t maxLen = 25;
+constexpr uint8_t maxLen = 30;
 constexpr uint8_t nameMaxLen = 6;
 char msg[maxLen + 1];
 char deviceName[nameMaxLen + 1] = "NAME";

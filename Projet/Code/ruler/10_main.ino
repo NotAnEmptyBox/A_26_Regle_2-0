@@ -23,6 +23,8 @@ void setup() {
   pinMode(encbtnPin, INPUT_PULLUP);
   prevAB = (digitalRead(encAPin) << 1) | digitalRead(encBPin);
 
+  bleInit();
+
 }
 
 void loop() {
@@ -38,7 +40,10 @@ void loop() {
   }
   bool btnSwitch = btnHold != btnHeld;
 
-  if(btnSwitch) lastBtnTime = now;
+  if(btnSwitch){
+    lastBtnTime = now;
+    wake(wakeTime);
+  }
 
   long btnTimeGap = now - lastBtnTime;
 
@@ -89,8 +94,10 @@ void loop() {
       }
       else if(btnSwitch){
         encDelta = 0;
-        encClick = true;
+        encClick = false;
+        keyEvent = holdTime >= dashGap * timeUnit ? 2 : 1;
         handleEncoder();
+        keyEvent = 0;
       }
     }
     else if(btnSwitch){
@@ -103,6 +110,7 @@ void loop() {
   }
 
   updateScreen();
+  cursorSolid = !typing() && btnHold && holdTime >= dashGap * timeUnit; // in the menus the underline stays on while a dash is held
   updateCursorBlink(now);
   updateArrowBlink(now);
 
@@ -126,6 +134,7 @@ void loop() {
 
   if(encUpdate()){
     handleEncoder();
+    wake(wakeTime);
   }
 
   if(previewBeep && (long)(millis() - buzzerStopAt) >= 0){
@@ -134,6 +143,10 @@ void loop() {
       buzzerOff();
     }
   }
+
+  bleUpdate();
+  updateTimedOutputs();
+  updateMenuLed();
 
   if(outputsDirty){
     applyOutputs();

@@ -1,6 +1,14 @@
 void updateScreen(){
-  if(typing()){
+  if(bleSending){
+    hideCursor();
+    printText(0, "SENDING...");
+    printText(1, "");
+  }
+  else if(typing()){
     updateMorseScreen();
+  }
+  else if(currentWindow == Preview){
+    drawPreview();
   }
   else if(action != 0){
     hideCursor();
@@ -10,6 +18,6 @@ void updateScreen(){
     drawMainMenu();
   }
   else if(currentWindow == HistoryMenu){
-    drawSubMenu("HISTORY");
+    drawHistory();
   }
 }
